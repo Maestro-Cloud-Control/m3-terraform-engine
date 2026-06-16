@@ -32,4 +32,8 @@ public interface ITerraformTemplateInfo {
     TerraformTemplateStorageInfo getStorageInfo();
 
     String getTemplateFileName();
+
+    boolean isSystem();
+
+    Map<String, Object> getMetadata();
 }

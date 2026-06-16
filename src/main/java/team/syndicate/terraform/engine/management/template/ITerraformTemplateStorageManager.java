@@ -17,11 +17,18 @@ import java.util.Map;
 
 public interface ITerraformTemplateStorageManager extends IStorageManager {
 
+    // Tenant template methods
     ITerraformEngineTemplateInfo createTemplate(ITenantInfo tenant, String owner, CreateOrUpdateTerraformTemplateParams params);
 
     ITerraformEngineTemplateInfo updateTemplate(ITerraformEngineTemplateInfo existingTemplate,
                                                 String requester,
                                                 CreateOrUpdateTerraformTemplateParams params);
+
+    // System template methods
+    ITerraformEngineTemplateInfo createSystemTemplate(String cloud, CreateOrUpdateTerraformTemplateParams params);
+
+    ITerraformEngineTemplateInfo updateSystemTemplate(ITerraformEngineTemplateInfo existingTemplate,
+                                                      CreateOrUpdateTerraformTemplateParams params);
 
     void planTemplate(ITerraformEngineTemplateInfo template, String requester,
                       Map<String, TerraformUserVariable> requestVariables);

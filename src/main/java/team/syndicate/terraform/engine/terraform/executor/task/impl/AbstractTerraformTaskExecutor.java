@@ -102,25 +102,34 @@ public abstract class AbstractTerraformTaskExecutor implements ITerraformTaskExe
 
         // update template status as task execution has started
         beforePipeLine(context);
+
         // setup execution directory
         final File executionDirectory = setupExecutionDirectory(context);
+
         final Map<IConsoleCommand, ConsoleCommandResult> pipeLineResults = new LinkedHashMap<>();
         try {
             // download tf template to execution directory
             final File templateDirectory = downloadTemplateFile(context, executionDirectory);
+
             // generate backend file
             generateBackendFile(templateDirectory);
+
             // generate var file
             final boolean acceptOptional = generateVarFile(context, templateDirectory, taskRequest);
+
             downloadTerraformFilesForExecution(context, templateDirectory);
+
             // run terraform pipeline
             TerraformPipeLine pipeLine = getExecutionPipeLine(templateDirectory, context);
             TerraformPipeLineExecutor.executePipeline(pipeLine, acceptOptional, pipeLineResults);
+
             // check result of pipeline execution
             boolean success = pipeLineResults.values().stream()
                     .allMatch(ConsoleCommandResult::isSuccessful);
+
             // save tf files
             saveTerraformExecutionFiles(context, templateDirectory);
+
             if (!success) {
                 logger.warn("PipeLine execution was not successful");
                 onFailure(context, pipeLineResults);
@@ -135,7 +144,7 @@ public abstract class AbstractTerraformTaskExecutor implements ITerraformTaskExe
             // cleanup execution directory
             cleanupExecutionDirectory(executionDirectory);
             // todo: if template/tenant directory is empty, it may be cleaned up as well
-            logger.info("Execution is complete");
+            logger.info("Execution is complete: tenant={}, template={}, stackId={}", tenantName, templateName, stackId);
         }
         return null;
     }
@@ -143,7 +152,7 @@ public abstract class AbstractTerraformTaskExecutor implements ITerraformTaskExe
     protected TerraformPipeLineContext gatherContext(final String tenantName, final String templateName,
                                                      final String stackId, final IContextExtension contextExtension) {
         final ITerraformTemplateInfo terraformTemplate = getTerraformTemplate(tenantName, templateName, contextExtension);
-        return new TerraformPipeLineContext(tenantName, terraformTemplate);
+        return new TerraformPipeLineContext(tenantName, terraformTemplate, contextExtension);
     }
 
     protected ITerraformTemplateInfo getTerraformTemplate(final String tenantName, final String templateName,
@@ -346,7 +355,7 @@ public abstract class AbstractTerraformTaskExecutor implements ITerraformTaskExe
     }
 
     private void saveTerraformExecutionFiles(final TerraformPipeLineContext context, final File executionDirectory) {
-        final Set<String> filesForSync = getFilesForSync();
+        final Set<String> filesForSync = getFilesForSync(context);
         if (filesForSync.isEmpty()) {
             return;
         }
@@ -362,7 +371,7 @@ public abstract class AbstractTerraformTaskExecutor implements ITerraformTaskExe
     }
 
     private void cleanupExecutionDirectory(final File executionDirectory) {
-        logger.info("Cleaning execution directory...");
+        logger.info("Cleaning execution directory: {}", executionDirectory.getAbsolutePath());
         try (Stream<Path> walk = Files.walk(executionDirectory.toPath())) {
             walk.sorted(Comparator.reverseOrder())
                     .forEach(this::deleteFile);
@@ -457,8 +466,8 @@ public abstract class AbstractTerraformTaskExecutor implements ITerraformTaskExe
     }
 
     protected void updateStatusAndInfrastructureModification(final TerraformPipeLineContext context) {
-        final ITerraformTemplateInfo template = context.getTemplate();
         final ITerraformStackInfo stackInfo = context.getStack();
+        final ITerraformTemplateInfo template = context.getTemplate();
         final TerraformTemplateUpdateContext updateContext = new TerraformTemplateUpdateContext()
                 .withNewStatus(stackInfo.getStatus())
                 .withNewErrorMessage(stackInfo.getErrorMessage())
@@ -516,5 +525,5 @@ public abstract class AbstractTerraformTaskExecutor implements ITerraformTaskExe
     protected abstract void handlePipeLineError(final Exception e, final TerraformPipeLineContext context,
                                                 final Map<IConsoleCommand, ConsoleCommandResult> pipeLineResults);
 
-    protected abstract Set<String> getFilesForSync();
+    protected abstract Set<String> getFilesForSync(TerraformPipeLineContext context);
 }

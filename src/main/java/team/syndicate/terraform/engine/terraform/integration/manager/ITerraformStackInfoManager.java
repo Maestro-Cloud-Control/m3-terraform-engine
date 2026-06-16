@@ -12,6 +12,7 @@ import java.util.Optional;
 public interface ITerraformStackInfoManager {
 
     ITerraformStackInfo createStack(ITerraformTemplateInfo terraformTemplate,
+                                    final String tenantName,
                                     IContextExtension contextExtension);
 
     Optional<ITerraformStackInfo> getSingleStack(ITerraformTemplateInfo terraformTemplateInfo);

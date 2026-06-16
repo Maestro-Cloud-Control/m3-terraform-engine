@@ -106,7 +106,7 @@ public class ValidateTaskExecutor extends AbstractTerraformTaskExecutor {
     }
 
     @Override
-    protected Set<String> getFilesForSync() {
+    protected Set<String> getFilesForSync(TerraformPipeLineContext context) {
         return Collections.singleton(Utils.LOCK_FILE);
     }
 

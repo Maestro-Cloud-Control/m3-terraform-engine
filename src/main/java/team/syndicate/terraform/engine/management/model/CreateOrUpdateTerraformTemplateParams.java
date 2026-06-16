@@ -10,6 +10,7 @@ public class CreateOrUpdateTerraformTemplateParams {
     private final String templateName;
     private final String description;
     private final boolean multiStack;
+    private final boolean systemTemplate;
     private final Map<String, TerraformUserVariable> variables;
     private final StorageSpecificInfo storageSpecificInfo;
     private final Map<String, Object> metadata;
@@ -19,6 +20,7 @@ public class CreateOrUpdateTerraformTemplateParams {
         this.templateName = builder.templateName;
         this.description = builder.description;
         this.multiStack = builder.multiStack;
+        this.systemTemplate = builder.systemTemplate;
         this.variables = builder.variables;
         this.metadata = builder.metadata;
         this.storageSpecificInfo = new InternalStorageSpecificInfo(internalStorageParamsBuilder);
@@ -29,6 +31,7 @@ public class CreateOrUpdateTerraformTemplateParams {
         this.templateName = builder.templateName;
         this.description = builder.description;
         this.multiStack = builder.multiStack;
+        this.systemTemplate = builder.systemTemplate;
         this.variables = builder.variables;
         this.metadata = builder.metadata;
         this.storageSpecificInfo = new GitStorageSpecificInfo(gitStorageParamsBuilder);
@@ -39,6 +42,7 @@ public class CreateOrUpdateTerraformTemplateParams {
         this.templateName = builder.templateName;
         this.description = builder.description;
         this.multiStack = builder.multiStack;
+        this.systemTemplate = builder.systemTemplate;
         this.variables = builder.variables;
         this.metadata = builder.metadata;
         this.storageSpecificInfo = new S3StorageSpecificInfo(s3StorageParamsBuilder);
@@ -58,6 +62,10 @@ public class CreateOrUpdateTerraformTemplateParams {
 
     public boolean isMultiStack() {
         return multiStack;
+    }
+
+    public boolean isSystemTemplate() {
+        return systemTemplate;
     }
 
     public Map<String, TerraformUserVariable> getVariables() {
@@ -190,6 +198,7 @@ public class CreateOrUpdateTerraformTemplateParams {
         private String templateName;
         private String description;
         private boolean multiStack;
+        private boolean systemTemplate;
         private Map<String, TerraformUserVariable> variables;
         private Map<String, Object> metadata;
 
@@ -205,6 +214,11 @@ public class CreateOrUpdateTerraformTemplateParams {
 
         public Builder withMultiStack(boolean multiStack) {
             this.multiStack = multiStack;
+            return this;
+        }
+
+        public Builder withSystemTemplate(boolean systemTemplate) {
+            this.systemTemplate = systemTemplate;
             return this;
         }
 

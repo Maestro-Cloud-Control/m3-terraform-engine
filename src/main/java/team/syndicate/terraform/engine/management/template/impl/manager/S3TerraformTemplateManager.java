@@ -25,6 +25,7 @@ import team.syndicate.terraform.engine.management.interfaces.service.ITerraformE
 import team.syndicate.terraform.engine.management.model.CreateOrUpdateTerraformTemplateParams;
 import team.syndicate.terraform.engine.management.rabbit.IRabbitMqTerraformMessageSender;
 import team.syndicate.terraform.engine.management.rabbit.IRabbitMqTerraformMessageSenderContextResolver;
+import team.syndicate.terraform.engine.management.template.SupportCreateSystemTemplateCopy;
 import team.syndicate.terraform.engine.management.template.SupportCreateTemplateCopy;
 import team.syndicate.terraform.engine.management.template.internal.ITerraformTemplateInternalStorageCaller;
 import team.syndicate.terraform.engine.terraform.integration.TerraformPipeLineContext;
@@ -45,7 +46,8 @@ import java.util.Map;
 import java.util.Optional;
 
 @Service
-public class S3TerraformTemplateManager extends AbstractTerraformTemplateManager implements SupportCreateTemplateCopy {
+public class S3TerraformTemplateManager extends AbstractTerraformTemplateManager
+        implements SupportCreateTemplateCopy, SupportCreateSystemTemplateCopy {
 
     private static final Logger LOG = LoggerFactory.getLogger(S3TerraformTemplateManager.class);
 
@@ -119,7 +121,45 @@ public class S3TerraformTemplateManager extends AbstractTerraformTemplateManager
     public TerraformTemplateStorageInfo createInternalCopy(final String tenantName,
                                                            final String templateName,
                                                            final Map<String, Object> storageInfo) {
-        LOG.info("Tenant {}; template {}. Creating internal copy", tenantName, templateName);
+        return createInternalCopyFromS3(templateName, storageInfo,
+                (fileName, inputStream, size) ->
+                        internalStorageCaller.uploadFile(tenantName, templateName, fileName, inputStream, size),
+                "Tenant " + tenantName);
+    }
+
+    @Override
+    public TerraformTemplateStorageInfo updateInternalCopy(final String tenantName,
+                                                           final String templateName,
+                                                           final Map<String, Object> storageInfo) {
+        internalStorageCaller.deleteTemplateBase(tenantName, templateName);
+        LOG.info("Previous internal copy deleted for tenant {}; template {}", tenantName, templateName);
+        return createInternalCopy(tenantName, templateName, storageInfo);
+    }
+
+    @Override
+    public TerraformTemplateStorageInfo createSystemInternalCopy(final String basePath,
+                                                                 final String templateName,
+                                                                 final Map<String, Object> storageInfo) {
+        return createInternalCopyFromS3(templateName, storageInfo,
+                (fileName, inputStream, size) ->
+                        internalStorageCaller.uploadSystemFile(basePath, templateName, fileName, inputStream, size),
+                "System template");
+    }
+
+    @Override
+    public TerraformTemplateStorageInfo updateSystemInternalCopy(final String basePath,
+                                                                 final String templateName,
+                                                                 final Map<String, Object> storageInfo) {
+        internalStorageCaller.deleteSystemTemplateBase(basePath, templateName);
+        LOG.info("Previous internal copy deleted for system template {}", templateName);
+        return createSystemInternalCopy(basePath, templateName, storageInfo);
+    }
+
+    private TerraformTemplateStorageInfo createInternalCopyFromS3(final String templateName,
+                                                                  final Map<String, Object> storageInfo,
+                                                                  final UploadFunction uploadFunction,
+                                                                  final String logContext) {
+        LOG.info("{}; template {}. Creating internal copy", logContext, templateName);
         final long startTime = System.currentTimeMillis();
 
         try (final S3Client sourceClient = S3Client.builder()
@@ -139,38 +179,28 @@ public class S3TerraformTemplateManager extends AbstractTerraformTemplateManager
                 if (StringUtils.isBlank(key)) {
                     continue;
                 }
-                streamToInternalStorage(tenantName, templateName, key, sourceClient,
-                        (String) storageInfo.get(TerraformTemplateStorageInfo.Fields.BUCKET_NAME), object.key(), object.size());
+                streamToInternalStorage(key, sourceClient,
+                        (String) storageInfo.get(TerraformTemplateStorageInfo.Fields.BUCKET_NAME),
+                        object.key(), object.size(), uploadFunction);
             }
         }
 
-        LOG.info("Tenant {}; template {}. Internal copy created in {} ms", tenantName, templateName,
+        LOG.info("{}; template {}. Internal copy created in {} ms", logContext, templateName,
                 System.currentTimeMillis() - startTime);
         return new TerraformTemplateStorageInfo().withStorageType(TerraformTemplateStorageType.INTERNAL_STORAGE);
     }
 
-    @Override
-    public TerraformTemplateStorageInfo updateInternalCopy(final String tenantName,
-                                                           final String templateName,
-                                                           final Map<String, Object> storageInfo) {
-        internalStorageCaller.deleteTemplateBase(tenantName, templateName);
-        LOG.info("Previous internal copy deleted for tenant {}; template {}", tenantName, templateName);
-        return createInternalCopy(tenantName, templateName, storageInfo);
-    }
-
-    private void streamToInternalStorage(final String tenantName,
-                                         final String templateName,
-                                         final String fileName,
+    private void streamToInternalStorage(final String fileName,
                                          final S3Client sourceClient,
                                          final String sourceBucket,
                                          final String sourceKey,
-                                         final long size) {
+                                         final long size,
+                                         final UploadFunction uploadFunction) {
         try (final InputStream sourceObjectStream = sourceClient.getObject(GetObjectRequest.builder()
                 .bucket(sourceBucket)
                 .key(sourceKey)
                 .build())) {
-
-            internalStorageCaller.uploadFile(tenantName, templateName, fileName, sourceObjectStream, size);
+            uploadFunction.upload(fileName, sourceObjectStream, size);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to create template copy");
         }
@@ -233,5 +263,10 @@ public class S3TerraformTemplateManager extends AbstractTerraformTemplateManager
     @Override
     protected Logger getLogger() {
         return LOG;
+    }
+
+    @FunctionalInterface
+    private interface UploadFunction {
+        void upload(String fileName, InputStream inputStream, long size) throws IOException;
     }
 }

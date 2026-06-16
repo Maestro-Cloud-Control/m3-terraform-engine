@@ -40,6 +40,7 @@ module team.syndicate.terraform.engine {
     exports team.syndicate.terraform.engine.management.template;
     exports team.syndicate.terraform.engine.management.git;
     exports team.syndicate.terraform.engine.git.manager;
+    exports team.syndicate.terraform.engine.utils;
     exports team.syndicate.terraform.engine.terraform.executor.task;
     exports team.syndicate.terraform.engine.terraform.integration;
     exports team.syndicate.terraform.engine.terraform.integration.model;

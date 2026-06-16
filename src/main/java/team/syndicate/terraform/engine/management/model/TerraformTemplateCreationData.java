@@ -16,6 +16,7 @@ public class TerraformTemplateCreationData {
     private TemplateFormat format;
     private String owner;
     private boolean multiStack;
+    private boolean system;
     private Map<String, Object> metadata;
 
     public String getTemplateName() {
@@ -96,6 +97,15 @@ public class TerraformTemplateCreationData {
 
     public TerraformTemplateCreationData withMultiStack(boolean multiStack) {
         this.multiStack = multiStack;
+        return this;
+    }
+
+    public boolean isSystem() {
+        return system;
+    }
+
+    public TerraformTemplateCreationData withSystem(boolean system) {
+        this.system = system;
         return this;
     }
 

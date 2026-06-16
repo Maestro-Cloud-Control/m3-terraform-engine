@@ -6,7 +6,7 @@
 
     <groupId>team.syndicate</groupId>
     <artifactId>m3-terraform-engine</artifactId>
-    <version>0.1.23</version>
+    <version>0.1.25</version>
 
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
@@ -19,6 +19,9 @@
         <eclipse.jgit.version>6.8.0.202311291450-r</eclipse.jgit.version>
         <kohsuke.github.api.version>1.318</kohsuke.github.api.version>
         <gitlab4j.api.version>6.0.0-rc.4</gitlab4j.api.version>
+        
+        <!-- SonarQube: Exclude module-info.java from Checkstyle analysis -->
+        <sonar.exclusions>**/module-info.java</sonar.exclusions>
     </properties>
 
     <dependencyManagement>

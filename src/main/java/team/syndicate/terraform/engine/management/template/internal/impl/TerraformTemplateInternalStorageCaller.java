@@ -43,6 +43,16 @@ public class TerraformTemplateInternalStorageCaller implements ITerraformTemplat
     }
 
     @Override
+    public void uploadSystemFile(final String customPath,
+                                 final String templateName,
+                                 final String fileName,
+                                 final InputStream inputStream,
+                                 final long size) {
+        final String path = TerraformInternalStoragePathUtils.getCustomBaseTemplateFilePath(customPath, templateName, fileName);
+        fileManager.uploadFile(terraformBucketName, path, inputStream, size);
+    }
+
+    @Override
     public void updateTemplate(final ITerraformTemplateInfo terraformTemplate, final String newContent) {
         final String path = TerraformInternalStoragePathUtils.getBaseTemplateFilePath(terraformTemplate);
 //        final byte[] existingContent = fileManager.getFileContent(terraformBucketName, path);
@@ -67,14 +77,23 @@ public class TerraformTemplateInternalStorageCaller implements ITerraformTemplat
 
     @Override
     public void deleteTemplate(final ITerraformTemplateInfo terraformTemplate) {
+        final String tenantPart = terraformTemplate.isSystem()
+                ? TerraformInternalStoragePathUtils.getSystemTemplateBasePath(terraformTemplate)
+                : terraformTemplate.getTenantName();
         final String directoryPath = TerraformInternalStoragePathUtils.getRootTemplateDirectoryPath(
-                terraformTemplate.getTenantName(), terraformTemplate.getName());
+                tenantPart, terraformTemplate.getName());
         fileManager.deleteDirectory(terraformBucketName, directoryPath);
     }
 
     @Override
     public void deleteTemplateBase(final String tenantName, final String templateName) {
         final String baseTemplateDirectoryPath = TerraformInternalStoragePathUtils.getBaseTemplateDirectoryPath(tenantName, templateName);
+        fileManager.deleteDirectory(terraformBucketName, baseTemplateDirectoryPath);
+    }
+
+    @Override
+    public void deleteSystemTemplateBase(final String basePath, final String templateName) {
+        final String baseTemplateDirectoryPath = TerraformInternalStoragePathUtils.getCustomBaseTemplateDirectoryPath(basePath, templateName);
         fileManager.deleteDirectory(terraformBucketName, baseTemplateDirectoryPath);
     }
 

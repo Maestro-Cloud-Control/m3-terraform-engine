@@ -26,6 +26,11 @@ public class MetadataContextExtension implements IContextExtension {
     }
 
     @Override
+    public String getName() {
+        return "metadata";
+    }
+
+    @Override
     public String getExecutionDirectoryPath() {
         return getTenantName(); // mimics default behavior
     }

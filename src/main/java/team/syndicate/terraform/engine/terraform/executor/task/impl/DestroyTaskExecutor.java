@@ -54,7 +54,7 @@ public class DestroyTaskExecutor extends AbstractTerraformStackTaskExecutor {
 
     @Override
     protected Set<String> getFilesForExecution(final TerraformPipeLineContext context) {
-        return Set.of(Utils.LOCK_FILE, Utils.STATE_FILE);
+        return Set.of(Utils.LOCK_FILE, Utils.STATE_FILE, context.getTemplate().getTemplateFileName());
     }
 
     @Override
@@ -91,7 +91,7 @@ public class DestroyTaskExecutor extends AbstractTerraformStackTaskExecutor {
     }
 
     @Override
-    protected Set<String> getFilesForSync() {
+    protected Set<String> getFilesForSync(TerraformPipeLineContext context) {
         return Collections.emptySet();
     }
 }

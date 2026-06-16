@@ -16,6 +16,12 @@ public interface ITerraformTemplateInternalStorageCaller {
                     InputStream inputStream,
                     long size);
 
+    void uploadSystemFile(String customPath,
+                          String templateName,
+                          String fileName,
+                          InputStream inputStream,
+                          long size);
+
     void updateTemplate(ITerraformTemplateInfo terraformTemplate, String newContent);
 
     void copyTemplate(ITerraformTemplateInfo terraformTemplate, String destinationPath);
@@ -25,6 +31,8 @@ public interface ITerraformTemplateInternalStorageCaller {
     void deleteTemplate(ITerraformTemplateInfo terraformTemplate);
 
     void deleteTemplateBase(String tenantName, String templateName);
+
+    void deleteSystemTemplateBase(String basePath, String templateName);
 
     void deletePaasTemplateBase(ITerraformTemplateInfo terraformTemplate, String serviceName);
 
