@@ -13,6 +13,4 @@ public interface ITerraformEngineTemplateInfo extends ITerraformTemplateInfo {
     Queue<String> getAutoTaskQueue();
 
     String buildLockIdentifier();
-
-    Map<String, Object> getMetadata();
 }

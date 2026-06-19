@@ -11,4 +11,6 @@ public interface ITerraformEngineStackInfoService extends ITerraformStackInfoMan
     Collection<ITerraformStackInfo> findByTemplateName(String tenantName, String templateName);
 
     Optional<ITerraformStackInfo> findByTemplateName(String tenantName, String templateName, String stackId);
+
+    Collection<ITerraformStackInfo> findByTemplateId(String templateId);
 }

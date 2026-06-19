@@ -23,6 +23,7 @@ import team.syndicate.terraform.engine.management.template.internal.ITerraformTe
 import team.syndicate.terraform.engine.management.util.TerraformInternalStoragePathUtils;
 import team.syndicate.terraform.engine.management.util.TerraformTemplateTaskValidator;
 import team.syndicate.terraform.engine.terraform.integration.IContextExtension;
+import team.syndicate.terraform.engine.terraform.integration.SystemContextExtension;
 import team.syndicate.terraform.engine.terraform.integration.TerraformPipeLineContext;
 import team.syndicate.terraform.engine.terraform.integration.model.ITerraformStackInfo;
 import team.syndicate.terraform.engine.terraform.integration.model.ITerraformTemplateInfo;
@@ -46,11 +47,13 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public abstract class AbstractTerraformTemplateManager implements ITerraformTemplateStorageManager, SupportsPaasRegistration {
+public abstract class AbstractTerraformTemplateManager
+        implements ITerraformTemplateStorageManager, SupportsPaasRegistration {
 
     protected static final String CHANGE_STORAGE_TYPE_ERROR_MESSAGE = "Template %s already added with storage type %s. " +
             "The change of storage type is prohibited";
@@ -86,15 +89,10 @@ public abstract class AbstractTerraformTemplateManager implements ITerraformTemp
     @Override
     public ITerraformEngineTemplateInfo createTemplate(final ITenantInfo tenant, final String owner,
                                                        final CreateOrUpdateTerraformTemplateParams params) {
-        final String tenantName = tenant.getName();
-        final String templateName = params.getTemplateName();
-        validateTemplateName(templateName);
-        validateParameters(null, params);
-
         final TerraformTemplateCreationData terraformTemplateDto = new TerraformTemplateCreationData()
                 .withTemplateName(params.getTemplateName())
                 .withDescription(params.getDescription())
-                .withTenantName(tenantName)
+                .withTenantName(tenant.getName())
                 .withTenantDisplayName(tenant.getDisplayName())
                 .withCloud(tenant.getCloud())
                 .withStatus(TemplateStatus.PENDING_VALIDATION)
@@ -102,8 +100,41 @@ public abstract class AbstractTerraformTemplateManager implements ITerraformTemp
                 .withOwner(owner)
                 .withMultiStack(params.isMultiStack())
                 .withMetadata(params.getMetadata());
+        return createTemplateInternal(terraformTemplateDto, owner, params);
+    }
+
+    @Override
+    public ITerraformEngineTemplateInfo createSystemTemplate(final String cloud,
+                                                             final CreateOrUpdateTerraformTemplateParams params) {
+        final String basePath = TerraformInternalStoragePathUtils.getSystemTemplateBasePath(params.getMetadata());
+        if (StringUtils.isBlank(basePath)) {
+            throw new ManagementException("basePath should be specified in metadata for system templates");
+        }
+
+        final TerraformTemplateCreationData terraformTemplateDto = new TerraformTemplateCreationData()
+                .withTemplateName(params.getTemplateName())
+                .withDescription(params.getDescription())
+                .withCloud(cloud)
+                .withStatus(TemplateStatus.PENDING_VALIDATION)
+                .withFormat(TemplateFormat.HCL)
+                .withOwner("SYSTEM")
+                .withMultiStack(params.isMultiStack())
+                .withSystem(true)
+                .withMetadata(params.getMetadata());
+
+        return createTemplateInternal(terraformTemplateDto, "SYSTEM", params);
+    }
+
+    private ITerraformEngineTemplateInfo createTemplateInternal(final TerraformTemplateCreationData terraformTemplateDto,
+                                                                final String requester,
+                                                                final CreateOrUpdateTerraformTemplateParams params) {
+
+        final String templateName = terraformTemplateDto.getTemplateName();
+        validateTemplateName(templateName);
+        validateParameters(null, params);
+
         final ITerraformEngineTemplateInfo template = templateInfoManager.create(terraformTemplateDto);
-        getLogger().info("Template {} info for tenant {} was added", templateName, tenantName);
+        getLogger().info("Template {} info created", templateName);
 
         final TerraformPredefinedVariablesSecret predefinedVariablesSecret;
         final TerraformTemplateStorageInfo storageInfo;
@@ -115,7 +146,8 @@ public abstract class AbstractTerraformTemplateManager implements ITerraformTemp
             throw e;
         }
 
-        ExecuteTerraformTaskRequest terraformTaskRequest = buildTaskRequest(template, owner, TerraformTask.VALIDATE);
+        final ExecuteTerraformTaskRequest terraformTaskRequest = buildTaskRequestForTemplate(
+                template, requester, TerraformTask.VALIDATE, null);
         final TerraformTemplateUpdateContext updateContext = new TerraformEngineTemplateUpdateContext()
                 .withNewStorageInfo(storageInfo)
                 .withNewTask(new TerraformTemplateInProgressTask(terraformTaskRequest.getId(), TerraformTask.VALIDATE))
@@ -175,6 +207,30 @@ public abstract class AbstractTerraformTemplateManager implements ITerraformTemp
                                                        final CreateOrUpdateTerraformTemplateParams params) {
         final TerraformTemplateLockInfo templateLock = getTemplateLock(existingTemplate);
         TerraformTemplateTaskValidator.assertTaskAllowed(existingTemplate, templateLock, requester, TerraformTask.VALIDATE);
+
+        return updateTemplateInternal(existingTemplate, requester, params);
+    }
+
+    @Override
+    public ITerraformEngineTemplateInfo updateSystemTemplate(final ITerraformEngineTemplateInfo existingTemplate,
+                                                             final CreateOrUpdateTerraformTemplateParams params) {
+        if (!existingTemplate.isSystem()) {
+            throw new ManagementException(String.format("Template %s is not a system template and cannot be updated with this method",
+                    existingTemplate.getName()));
+        }
+        final String templateBasePath = TerraformInternalStoragePathUtils.getSystemTemplateBasePath(existingTemplate);
+        final String paramsBasePath = TerraformInternalStoragePathUtils.getSystemTemplateBasePath(params.getMetadata());
+        if (!Objects.equals(templateBasePath, paramsBasePath)) {
+            throw new ManagementException(String.format("The change of basePath for system template is prohibited. " +
+                    "Existing basePath: %s, provided basePath: %s", templateBasePath, paramsBasePath));
+        }
+
+        return updateTemplateInternal(existingTemplate, "SYSTEM", params);
+    }
+
+    private ITerraformEngineTemplateInfo updateTemplateInternal(final ITerraformEngineTemplateInfo existingTemplate,
+                                                                final String requester,
+                                                                final CreateOrUpdateTerraformTemplateParams params) {
         validateParameters(existingTemplate, params);
 
         final boolean hasSecuredPredefinedVariables = existingTemplate.getUserVariables().values().stream()
@@ -190,7 +246,8 @@ public abstract class AbstractTerraformTemplateManager implements ITerraformTemp
             throw e;
         }
 
-        ExecuteTerraformTaskRequest terraformTaskRequest = buildTaskRequest(existingTemplate, requester, TerraformTask.VALIDATE);
+        final ExecuteTerraformTaskRequest terraformTaskRequest = buildTaskRequestForTemplate(
+                existingTemplate, requester, TerraformTask.VALIDATE, null);
         final TerraformTemplateUpdateContext updateContext = new TerraformEngineTemplateUpdateContext()
                 .withNewStorageInfo(newStorageInfo)
                 .withNewTask(new TerraformTemplateInProgressTask(terraformTaskRequest.getId(), TerraformTask.VALIDATE))
@@ -410,6 +467,33 @@ public abstract class AbstractTerraformTemplateManager implements ITerraformTemp
                 .withContextExtension(contextExtension);
     }
 
+    private ExecuteTerraformTaskRequest buildSystemTaskRequest(final ITerraformTemplateInfo template,
+                                                               final ITerraformStackInfo stack,
+                                                               final TerraformTask task,
+                                                               final Map<String, TerraformUserVariable> variables,
+                                                               final SystemContextExtension contextExtension) {
+        return new ExecuteTerraformTaskRequest()
+                .withCloud(template.getCloud())
+                .withTemplateName(template.getName())
+                .withTemplateId(template.getTemplateId())
+                .withStackId(Optional.ofNullable(stack).map(ITerraformStackInfo::getStackId).orElse(null))
+                .withRequester("SYSTEM")
+                .withTask(task)
+                .withVariables(variables)
+                .withContextExtension(contextExtension);
+    }
+
+    private ExecuteTerraformTaskRequest buildTaskRequestForTemplate(final ITerraformEngineTemplateInfo template,
+                                                                    final String requester,
+                                                                    final TerraformTask task,
+                                                                    final Map<String, TerraformUserVariable> variables) {
+        if (template.isSystem()) {
+            final String basePath = TerraformInternalStoragePathUtils.getSystemTemplateBasePath(template);
+            return buildSystemTaskRequest(template, null, task, variables, new SystemContextExtension(basePath));
+        }
+        return buildTaskRequest(template, requester, task, variables);
+    }
+
     @Override
     public DeleteTerraformTemplateResult deleteTemplate(final ITerraformEngineTemplateInfo template) {
         String templateName = template.getName();
@@ -441,19 +525,15 @@ public abstract class AbstractTerraformTemplateManager implements ITerraformTemp
 
     @Override
     public DeleteTerraformTemplateResult forceDeleteTemplate(final ITerraformEngineTemplateInfo template) {
-        String templateName = template.getName();
-        String tenantName = template.getTenantName();
-
         final TerraformTemplateLockInfo templateLock = getTemplateLock(template);
-        Collection<ITerraformStackInfo> stacks = stackInfoManager.findByTemplateName(tenantName, templateName);
         clearStorageContent(template);
         clearVariableSecrets(template);
         templateInfoManager.delete(template.getTemplateId());
-        stacks.forEach(stackInfoManager::deleteStack);
+        deleteStacks(template);
         Optional.ofNullable(templateLock).ifPresent(lock -> lockService.deleteTemplateLock(template));
-        return new DeleteTerraformTemplateResult(true, String.format("Terraform template '%s' was deleted successfully", templateName));
+        return new DeleteTerraformTemplateResult(true,
+                String.format("Terraform template '%s' was deleted successfully", template.getName()));
     }
-
 
     protected abstract void clearStorageContent(final ITerraformTemplateInfo template);
 
@@ -468,6 +548,17 @@ public abstract class AbstractTerraformTemplateManager implements ITerraformTemp
         if (hasSecuredPredefinedVariables) {
             secretManager.deletePredefinedSecrets(template.getTemplateId());
         }
+    }
+
+    private void deleteStacks(final ITerraformEngineTemplateInfo template) {
+        Collection<ITerraformStackInfo> stacks;
+        if (template.isSystem()) {
+            stacks = stackInfoManager.findByTemplateId(template.getTemplateId());
+            // todo additionally need to clean storage stack info
+        } else {
+            stacks = stackInfoManager.findByTemplateName(template.getTenantName(), template.getName());
+        }
+        stacks.forEach(stackInfoManager::deleteStack);
     }
 
     @Override

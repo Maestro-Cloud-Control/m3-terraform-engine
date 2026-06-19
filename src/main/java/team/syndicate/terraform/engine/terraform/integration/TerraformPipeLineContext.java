@@ -15,8 +15,9 @@ public class TerraformPipeLineContext {
     private final IContextExtension contextExtension;
 
     public TerraformPipeLineContext(String tenantName,
-                                    ITerraformTemplateInfo template) {
-        this(tenantName, template, null, null);
+                                    ITerraformTemplateInfo template,
+                                    IContextExtension contextExtension) {
+        this(tenantName, template, null, contextExtension);
     }
 
     public TerraformPipeLineContext(String tenantName,

@@ -6,6 +6,7 @@ import team.syndicate.terraform.engine.terraform.variable.prefix.AbstractTerrafo
 import team.syndicate.terraform.engine.terraform.variable.prefix.IGenerativeTerraformVariablePrefixHandler;
 import team.syndicate.terraform.engine.terraform.variable.prefix.IInputFilterVariablePrefixHandler;
 import team.syndicate.terraform.engine.terraform.variable.prefix.ITerraformVariablePrefixHandler;
+import team.syndicate.terraform.engine.utils.VariableUtils;
 
 import java.util.Collection;
 import java.util.Objects;
@@ -13,10 +14,9 @@ import java.util.Objects;
 public class TerraformHiddenVariablePrefixHandler extends AbstractTerraformVariablePrefixHandler
         implements IInputFilterVariablePrefixHandler {
 
-    private static final String FLAG = "h";
 
     public TerraformHiddenVariablePrefixHandler() {
-        super(FLAG);
+        super(VariableUtils.HIDDEN_VARIABLE_FLAG);
     }
 
     @Override

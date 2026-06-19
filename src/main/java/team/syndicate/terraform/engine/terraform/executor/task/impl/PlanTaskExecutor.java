@@ -86,7 +86,7 @@ public class PlanTaskExecutor extends AbstractTerraformTaskExecutor {
     }
 
     @Override
-    protected Set<String> getFilesForSync() {
+    protected Set<String> getFilesForSync(TerraformPipeLineContext context) {
         return Set.of(Utils.LOCK_FILE, Utils.PLAN_FILE);
     }
 }

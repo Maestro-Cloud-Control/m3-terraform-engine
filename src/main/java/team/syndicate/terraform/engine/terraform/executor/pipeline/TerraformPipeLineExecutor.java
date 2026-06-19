@@ -55,6 +55,8 @@ public class TerraformPipeLineExecutor {
                 Thread.currentThread().interrupt();
                 handleException(e, pipeLineCommand, pipeLine.getContinuationStrategy());
             } catch (Exception e) {
+                LOG.error("An error occurred during {} command execution: {}",
+                        pipeLineCommand.getConsoleCommand(), e.getMessage(), e);
                 handleException(e, pipeLineCommand, pipeLine.getContinuationStrategy());
             }
         }

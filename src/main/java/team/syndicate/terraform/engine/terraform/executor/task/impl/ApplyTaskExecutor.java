@@ -56,7 +56,7 @@ public class ApplyTaskExecutor extends AbstractTerraformStackTaskExecutor {
         boolean stackReuse = false;
         if (terraformTemplate.isMultiStack()) {
             if (StringUtils.isBlank(stackId)) {
-                stack = stackInfoManager.createStack(terraformTemplate, contextExtension);
+                stack = createStack(terraformTemplate, tenantName, contextExtension);
             } else {
                 stack = getStack(stackId);
                 stackInfoManager.actualizeStackInfo(stack, terraformTemplate, contextExtension);
@@ -69,11 +69,20 @@ public class ApplyTaskExecutor extends AbstractTerraformStackTaskExecutor {
                 stackInfoManager.actualizeStackInfo(stack, terraformTemplate, contextExtension);
                 stackReuse = true;
             } else {
-                stack = stackInfoManager.createStack(terraformTemplate, contextExtension);
+                stack = createStack(terraformTemplate, tenantName, contextExtension);
                 populateWithStackInfo(terraformTemplate, stack);
             }
         }
         return new TerraformPipeLineContext(tenantName, terraformTemplate, stack, stackReuse, true, contextExtension);
+    }
+
+    private ITerraformStackInfo createStack(final ITerraformTemplateInfo template,
+                                            final String tenantName,
+                                            final IContextExtension contextExtension) {
+        if (template.isSystem()) {
+            return stackInfoManager.createStack(template, tenantName, contextExtension);
+        }
+        return stackInfoManager.createStack(template, template.getTenantName(), contextExtension);
     }
 
     @Override
@@ -305,8 +314,9 @@ public class ApplyTaskExecutor extends AbstractTerraformStackTaskExecutor {
     }
 
     @Override
-    protected Set<String> getFilesForSync() {
-        return Set.of(Utils.LOCK_FILE, Utils.PLAN_FILE, Utils.STATE_FILE);
+    protected Set<String> getFilesForSync(TerraformPipeLineContext context) {
+        return Set.of(Utils.LOCK_FILE, Utils.PLAN_FILE, Utils.STATE_FILE,
+                context.getTemplate().getTemplateFileName());
     }
 
     private static class OutputParameter {

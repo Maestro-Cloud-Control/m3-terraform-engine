@@ -6,7 +6,42 @@
 
     <groupId>team.syndicate</groupId>
     <artifactId>m3-terraform-engine</artifactId>
-    <version>0.1.23</version>
+    <version>0.1.25</version>
+    <name>${project.groupId}:${project.artifactId}</name>
+    <description>Terraform engine library.</description>
+    <url>https://github.com/Maestro-Cloud-Control/m3-terraform-engine</url>
+    
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+        </license>
+    </licenses>
+    
+    <developers>
+        <developer>
+            <name>Karyna Filimonova</name>
+            <email>oss.maestro3@gmail.com</email>
+        </developer>
+        <developer>
+            <name>Serhii Akhmetshyn</name>
+            <email>oss.maestro3@gmail.com</email>
+        </developer>
+        <developer>
+            <name>Yevhen Nadin</name>
+            <email>oss.maestro3@gmail.com</email>
+        </developer>
+        <developer>
+            <name>Kyrylo Andreiev</name>
+            <email>oss.maestro3@gmail.com</email>
+        </developer>
+    </developers>
+    
+    <scm>
+        <connection>scm:git:https://github.com/Maestro-Cloud-Control/m3-terraform-engine.git</connection>
+        <developerConnection>scm:git:https://github.com/Maestro-Cloud-Control/m3-terraform-engine.git</developerConnection>
+        <url>https://github.com/Maestro-Cloud-Control/m3-terraform-engine</url>
+    </scm>
 
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
@@ -19,6 +54,22 @@
         <eclipse.jgit.version>6.8.0.202311291450-r</eclipse.jgit.version>
         <kohsuke.github.api.version>1.318</kohsuke.github.api.version>
         <gitlab4j.api.version>6.0.0-rc.4</gitlab4j.api.version>
+        
+        <!-- SonarQube: Exclude module-info.java from Checkstyle analysis -->
+        <sonar.exclusions>**/module-info.java</sonar.exclusions>
+
+
+        <!-- Publishing -->
+        <central.publishing.plugin.version>0.11.0</central.publishing.plugin.version>
+        <maven.javadoc.plugin.version>3.12.0</maven.javadoc.plugin.version>
+        <maven.source.plugin.version>3.4.0</maven.source.plugin.version>
+        <maven.gpg.plugin.version>3.2.8</maven.gpg.plugin.version>
+
+        <github.owner>Maestro-Cloud-Control</github.owner>
+        <github.repository>m3-terraform-engine</github.repository>
+
+        <central.autoPublish>false</central.autoPublish>
+        <central.waitUntil>validated</central.waitUntil>
     </properties>
 
     <dependencyManagement>
@@ -90,4 +141,90 @@
         </dependency>
     </dependencies>
 
+    <profiles>
+        <!-- Publish to GitHub Packages -->
+        <profile>
+            <id>github</id>
+
+            <distributionManagement>
+                <repository>
+                    <id>github</id>
+                    <name>GitHub Packages</name>
+                    <url>https://maven.pkg.github.com/${github.owner}/${github.repository}</url>
+                </repository>
+            </distributionManagement>
+        </profile>
+
+        <!-- Publish release artifacts to Maven Central -->
+        <profile>
+            <id>central</id>
+
+            <build>
+                <plugins>
+                    <!-- Generates artifactId-version-sources.jar -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <version>${maven.source.plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+
+                    <!-- Generates artifactId-version-javadoc.jar -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <version>${maven.javadoc.plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!-- Signs pom, jar, sources.jar and javadoc.jar -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>${maven.gpg.plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+
+                    <!-- Uploads release bundle to Central Portal -->
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>${central.publishing.plugin.version}</version>
+                        <extensions>true</extensions>
+
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <deploymentName>${project.artifactId}-${project.version}</deploymentName>
+
+                            <autoPublish>${central.autoPublish}</autoPublish>
+                            <waitUntil>${central.waitUntil}</waitUntil>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
